@@ -1,0 +1,44 @@
+name: Assemble model release
+on:
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Git object containing the selected public asset segments
+        required: true
+        type: string
+      edition:
+        description: Content to assemble for the existing draft
+        required: true
+        type: choice
+        options:
+          - avatars
+          - projects
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble the selected files
+        run: python3 tools/cast_receive.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ inputs.manifest }}
+      - name: Build the high-poly projects in Blender 4.5 LTS
+        if: inputs.edition == 'projects'
+        run: |
+          set -eu
+          mkdir blender
+          curl -fLSs --retry 3 https://download.blender.org/release/Blender4.5/blender-4.5.15-linux-x64.tar.xz | tar xJ -C blender --strip-components=1
+          for file in dist/*.blend
+          do
+            blender/blender -b --factory-startup --disable-autoexec --python-exit-code 7 -P tools/cast_dense.py -- dist dense "$(basename "$file")"
+            mv "dense/$(basename "$file")" "dist/mu13-high-${file#dist/mu13-}"
+          done
+      - name: Attach files to the draft
+        run: python3 tools/cast_receive.py upload
+        env:
+          GH_TOKEN: ${{ github.token }}
