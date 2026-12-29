@@ -6,6 +6,12 @@ The motion-packed GLB exports include four clips adapted from the Carnegie Mello
 
 Each of the nine characters has 27 clips in the downloadable GLB. The web player shows eight shortcuts. The motion library loads the other 19 clips on demand, without downloading the character again. The VRM files are avatars for motion supplied by a host application. The four new Blender projects also include the full set of 27 actions.
 
+## Recalculate secondary motion in Blender
+
+The downloadable clips already contain secondary movement. If you edit a pose or change a walk, you can use [the Blender 4.5 script](tools/cast_secondary_motion.py) to recalculate it. Select a character armature, choose its action, open the script in the Text Editor, and run it. The script activates a copy of the action. It does not save the file or replace the original action.
+
+The script samples the studio rigs' local quaternion curves and hip translation. It uses the scene frame rate and the action’s cyclic setting. It simulates seven weighted helper bones at the waist, arms, thighs and calves, with spring damping and local contact limits. It does not simulate cloth or import constraints from a separate animation system. For the release clips, it uses four integration steps per 30 fps frame.
+
 ## Source clips
 
 | Clip in GLB | CMU motion | CMU index description | GitHub source |
