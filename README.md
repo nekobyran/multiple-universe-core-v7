@@ -1,8 +1,25 @@
 # Multiple Universe · Character Studio
 
-[Open the interactive studio](https://nekobyran.github.io/multiple-universe-server/model/) · [Download version 13.0](https://github.com/nekobyran/multiple-universe-core-v7/releases/tag/v13.0)
+[Open the 3D studio](https://nekobyran.github.io/multiple-universe-server/model/) · [Four new characters · 13.1](https://github.com/nekobyran/multiple-universe-core-v7/releases/tag/v13.1) · [Original five · 13.0](https://github.com/nekobyran/multiple-universe-core-v7/releases/tag/v13.0)
 
-Choose a character, play a walk or a dance, and drag to inspect the rig. The **Face** and **Above** views follow the head. Pause and move the timeline to inspect a single pose.
+Play any of 27 motions on nine characters. Drag to rotate, use the wheel or pinch to zoom, or pause and scrub to an exact pose. **Face** and **Above** follow the head. The address bar keeps your character and motion so you can share that view.
+
+![All nine characters, rendered with the same camera](https://nekobyran.github.io/multiple-universe-server/model/v13/ensemble.png)
+
+## Four new characters
+
+![Kaimouse, Heavy, Firefly and Pilot at the same scale](https://nekobyran.github.io/multiple-universe-server/model/v13/new-cast.png)
+
+Select a character's name to see it in motion. Firefly has four independently rigged wings. Switch between Takeoff, Hover, Fly and Land to see the hinges move. Kaimouse wears a bright lime pullover shirt without buttons. Heavy has a red work jacket and layered shoulder guards. Pilot, the shortest of the nine, wears a white and orange powered suit.
+
+| Character | Motion GLB | VRM 0.x | Blender project | High-poly project |
+|---|---|---|---|---|
+| [Kaimouse 铠鼠](https://nekobyran.github.io/multiple-universe-server/model/?actor=mouse&motion=StudioWalk) | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-mouse.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-mouse.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-mouse.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-high-mouse.blend) |
+| [Heavy 大家伙](https://nekobyran.github.io/multiple-universe-server/model/?actor=heavy&motion=PortDeBras) | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-heavy.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-heavy.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-heavy.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-high-heavy.blend) |
+| [Firefly 火萤](https://nekobyran.github.io/multiple-universe-server/model/?actor=firefly&motion=Fly) | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-firefly.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-firefly.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-firefly.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-high-firefly.blend) |
+| [Pilot 铁驭](https://nekobyran.github.io/multiple-universe-server/model/?actor=pilot&motion=Charleston) | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-pilot.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-pilot.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-pilot.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.1/mu13-high-pilot.blend) |
+
+## The original five
 
 ![Five characters in the studio](https://nekobyran.github.io/multiple-universe-server/model/v13/lineup.png)
 
@@ -14,7 +31,13 @@ Choose a character, play a walk or a dance, and drag to inspect the rig. The **F
 | Wind 风声 | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-wind.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-wind.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-wind.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-high-wind.blend) |
 | Web 网虫 | [GLB](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-web.glb) | [VRM](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-web.vrm) | [Rig](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-web.blend) | [High-poly](https://github.com/nekobyran/multiple-universe-core-v7/releases/download/v13.0/mu13-high-web.blend) |
 
-The GLB contains 27 clips, including four adaptations of motion capture from CMU Graphics Lab. The web player loads eight clips with smaller textures. VRM is the avatar, without the animation library. The editable Blender 4.5 projects retain the fitting layer, facial controls, and secondary motion. Use the high-poly files for close work.
+## Formats and motion credits
+
+The GLB includes all 27 clips. The web viewer loads eight with the model and requests the remaining 19 only when needed. Four clips adapt CMU Graphics Lab recordings. The other 23 were animated for this project.
+
+The VRM 0.x file is an avatar for use with an external motion source. The Blender 4.5 projects include separate clothing pieces, a fitting layer and facial controls. The original five rigs have 23 actions in Blender. The four new rigs include all 27 actions. Secondary movement is baked into the clips, so playback needs no solver plug-in. The high-poly projects contain applied mesh detail for close-up editing.
+
+The four new rigs reuse the original clothing atlas layout and shading model. Each has a packed 4096 × 4096 fabric texture. In Blender, edit the garment UVs in `Atlas` and the shape-dependent shading in `Volume`. Clothing is separate from the body. Select the fitting view layer to inspect the underlying mesh and joints.
 
 The revised orbital and cheek surfaces follow the eyelids and eyes into elevated views. The fringe has been adjusted separately. See [motion credits and terms](MOTIONS.md) for clip sources and rights.
 

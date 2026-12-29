@@ -2,6 +2,10 @@
 
 The motion-packed GLB exports include four clips adapted from the Carnegie Mellon University (CMU) Graphics Lab Motion Capture Database via Bruce Hahne's MotionBuilder-friendly BVH conversion, mirrored at [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap).
 
+## Playback
+
+Each of the nine characters has 27 clips in the downloadable GLB. The web player shows eight shortcuts. The motion library loads the other 19 clips on demand, without downloading the character again. The VRM files are avatars for motion supplied by a host application. The four new Blender projects also include the full set of 27 actions.
+
 ## Source clips
 
 | Clip in GLB | CMU motion | CMU index description | GitHub source |
