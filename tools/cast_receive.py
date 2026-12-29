@@ -12,7 +12,7 @@ import urllib.error
 import zlib
 
 repo = os.environ['GITHUB_REPOSITORY']
-tag = 'v13.0'
+tag = os.environ['RELEASE_TAG']
 store = Path('dist')
 cache = Path('parts')
 

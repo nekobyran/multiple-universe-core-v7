@@ -6,6 +6,13 @@ on:
         description: Git object containing the selected public asset segments
         required: true
         type: string
+      tag:
+        description: Model draft to receive the selected assets
+        required: true
+        type: choice
+        options:
+          - v13.1
+          - v13.0
       edition:
         description: Content to assemble for the existing draft
         required: true
@@ -13,6 +20,8 @@ on:
         options:
           - avatars
           - projects
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
 permissions:
   contents: write
 jobs:
