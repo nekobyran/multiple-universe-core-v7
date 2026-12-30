@@ -55,7 +55,7 @@ def assemble():
                 print(i+1,'segments received',flush=True)
     for spec in manifest:
         name = spec['filename']
-        if not re.fullmatch(r'[a-z]+\.(glb|vrm|blend)',name):
+        if not re.fullmatch(r'(?:[a-z]+\.(?:glb|vrm|blend)|high-[a-z]+\.blend)',name):
             raise ValueError(name)
         dest = store/('mu13-'+name)
         with dest.open('wb') as output:
