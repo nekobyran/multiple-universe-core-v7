@@ -31,13 +31,42 @@ def density(o):
     if tag in ('Neck','Arm') and len(o.data.vertices)>640:return 2
     return 0
 
+# Restore the reference rig's local coordinates before using its wrinkle profiles.
+# All dimensions are in mm. Arms list shoulder, elbow, wrist and fingertip.
+# Legs list ankle height, knee height, hip height, shoulder height and knee offset.
+LANDMARKS={
+    '铠鼠':((121,307,489,620),(110,450,783,1130,66),.86),
+    '大家伙':((252,508,772,971),(183,628,1082,1633,162),1.98),
+    '火萤':((151,355,551,715),(133,517,933,1312,75),1.02),
+    '铁驭':((105,243,389,509),(100,361,619,909,59),.78)
+}
+
+def coordinates(x,y,z,landmarks):
+    if not landmarks:return x,y,z
+    arm,leg,r=landmarks
+    ankle,knee,hip,shoulder,offset=leg
+    ax=np.abs(x)
+    h=np.interp(z,[0,ankle,knee,hip,shoulder],[0,145,566,992,1352])
+    h+=np.maximum(z-shoulder,0.)/r
+    leg_x=ax+(53.-offset)*np.clip((hip-z)/(hip-knee),0.,1.)
+    arm_x=np.interp(ax,[0,*arm],[0.,137.,349.,573.,732.])
+    is_arm=(z>hip+.41*(shoulder-hip))&(ax>arm[0])
+    u=np.where(is_arm,arm_x,leg_x)
+    h=np.where(is_arm,1352.+(z-shoulder)/r,h)
+    return u*np.sign(x),y/r,h
+
 def relief(o,level):
     m=o.data
     name=tag_of(o)
     body=o.name=='Anatomy.MotionSuit'
     material=m.materials[0].name
-    fabric='服饰 · 4K' in material
+    fabric='服饰 · 4K' in material or '衣片' in o
     if not (body or fabric or o.name.startswith(('HandDetail.','Glove.','BareLeg.'))):return
+    rig=o.find_armature()
+    landmarks=LANDMARKS.get(rig.name) if rig else None
+    if landmarks:
+        name={'sleeve':'Arm','body':'DressedBody','coat':'Jacket','skirt':'Pleated',
+              'shoe':'Footwear','leg':'Leg'}.get(o.get('衣片'),name)
     pts=coords(m.vertices)
     normal=np.empty_like(pts)
     m.vertices.foreach_get('normal',normal.ravel())
@@ -46,7 +75,7 @@ def relief(o,level):
     for base in range(0,len(pts),80000):
         p=pts[base:base+80000]
         n=normal[base:base+len(p)]
-        x,y,z=p.T*1000
+        x,y,z=coordinates(*(p.T*1000),landmarks)
         u=abs(x)
         if name in ('Arm','Bell'):
             a=np.arctan2(z-1352.,30.-y)
@@ -60,6 +89,12 @@ def relief(o,level):
             dis=.00066*flank*np.exp(-((z-1094)/80)**2)*np.cos(.18*z+4*np.sin(a*3))
             dis+=.00031*np.sin(a*24+z*.028)*np.exp(-((z-949)/144)**2)
             dis+=.00011*np.sin(a*76+z*.005)
+        elif name=='Leg' and landmarks:
+            side=np.clip(-n[:,1],0.,1.)
+            kneebend=z-566.-7.*np.sin((u-53.)*.061)
+            dis=-.00067*np.exp(-((kneebend-9.)/7.)**2)*side
+            dis+=.00041*np.exp(-((kneebend+11.)/8.)**2)*side
+            dis-=.00054*np.exp(-(kneebend/6.)**2)*np.clip(n[:,1],0.,1.)
         elif body or o.name.startswith('BareLeg.'):
             dis=-.00135*np.exp(-((z-592+3*np.sin(x*.05))/4.)**2)*np.clip(-n[:,1],0,1)
             dis+=.00093*np.exp(-((z-559.)/9.)**2)*np.exp(-((u-54.)/18)**2)*np.clip(-n[:,1],0,1)
@@ -75,7 +110,7 @@ def relief(o,level):
         p+=n*dis[:,None]
     m.vertices.foreach_set('co',pts.ravel())
     m.update()
-def subdivide(o,level):
+def subdivide(o,level,finish=True):
     m=o.data
     # The only UV map needed for shading is the active map. Reference cameras
     # and original control UVs remain available in the editable control file.
@@ -89,9 +124,23 @@ def subdivide(o,level):
     mod.uv_smooth='PRESERVE_BOUNDARIES'
     bpy.ops.object.modifier_move_to_index(modifier=mod.name,index=0)
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    relief(o,level)
+    if finish:relief(o,level)
     o['实算细分级数']=level
     o['实体多边形数']=len(o.data.polygons)
+
+def refine_sleeves(slug,objects):
+    """Bring one level of the actual shoulder and sleeve surfaces into the skinned model."""
+    roles={'mouse':('袖身.','无扣青柠衬衫'),'heavy':('袖身.',),'firefly':('落肩袖.',)}
+    for obj in objects:
+        if not obj.name.startswith(roles.get(slug,())):continue
+        remaining=max(0,density(obj)-1)
+        subdivide(obj,1,finish=not remaining)
+        obj['detail_level']=remaining
+        obj['动作版曲面']='肩袖使用第一层实体曲面，高模继续细分余下层级。'
+        if any(len(v.groups)>4 for v in obj.data.vertices):
+            bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL',limit=4)
+            bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL',lock_active=False)
+        print('SLEEVE',obj.name,len(obj.data.polygons),remaining,flush=True)
 
 def measure(objects):
     faces=verts=tris=0

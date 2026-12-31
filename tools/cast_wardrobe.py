@@ -1,0 +1,295 @@
+"""Recalculate cloth, strand and accessory motion for an edited Character Studio rig.
+
+Open this file beside the compiled wardrobe solver in Blender, choose an action
+on the rig and run. Only a copy of the active action is changed.
+"""
+from pathlib import Path
+import io
+import json
+import math
+import os
+import struct
+import subprocess
+import numpy as np
+
+# Kilograms, natural frequency in Hz, damping ratio, gravity fraction, angular limit, inertia.
+TEXTILES={
+    'hair':(.010,3.65,.59,.096,28,.58),
+    'trail':(.013,3.52,.64,.13,54,.60),
+    'fringe':(.006,5.45,.71,.035,14,.37),
+    'curl':(.015,3.1,.57,.13,34,.68),
+    'short':(.006,7.2,.68,.03,10,.26),
+    'collar':(.036,5.15,.72,.057,17,.36),
+    'cowl':(.074,3.8,.70,.095,24,.49),
+    'coat':(.051,3.1,.64,.14,44,.49),
+    'top':(.046,5.8,.71,.04,13,.34),
+    'sleeve':(.034,4.4,.64,.084,21,.41),
+    'cuff':(.018,5.25,.69,.05,17,.34),
+    'trouser':(.048,5.1,.69,.081,14,.36),
+    'sock':(.012,6.1,.71,.031,8,.23),
+    'lace':(.004,4.5,.61,.085,18,.48),
+    'strap':(.031,5.35,.68,.05,15,.31),
+    'charm':(.021,3.8,.59,.24,32,.59),
+    'drawstring':(.009,2.72,.51,.43,43,.85),
+    'skirt':(.061,3.24,.69,.165,73,.53),
+    'cape':(.085,2.45,.72,.14,49,.62),
+    'ribbon':(.014,3.3,.55,.105,31,.62),
+}
+
+def rotate(q,x):
+    qv=q[:,:3]
+    t=2.*np.cross(qv,x)
+    return x+q[:,3:]*t+np.cross(qv,t)
+
+def product(p,q):
+    v=p[:,:3]*q[:,3:]+p[:,3:]*q[:,:3]+np.cross(p[:,:3],q[:,:3])
+    w=p[:,3]*q[:,3]-(p[:,:3]*q[:,:3]).sum(1)
+    return np.column_stack((v,w))
+
+def normalize(x):
+    return x/np.linalg.norm(x,axis=1,keepdims=True)
+
+def between(u,v):
+    a=normalize(u)
+    b=normalize(v)
+    return normalize(np.column_stack((np.cross(a,b),1.+(a*b).sum(1))))
+
+class Skeleton:
+    def __init__(self,config,frames,rotation,translation):
+        self.bones=config['bones']
+        self.transforms={}
+        self.rest={}
+        self.frames=frames
+        ident=np.tile([0.,0.,0.,1.],(frames,1))
+        origin=np.zeros((frames,3))
+        for name,parent,offset in self.bones:
+            loc=np.asarray(offset)
+            self.rest[name]=self.rest[parent]+loc if parent else loc
+            pos,ori=self.transforms[parent] if parent else (origin,ident)
+            xyz=translation.get(name,loc)
+            world=pos+rotate(ori,xyz)
+            q=product(ori,rotation[name]) if name in rotation else ori
+            self.transforms[name]=(world,q)
+    def attach(self,name,local):
+        pos,q=self.transforms[name]
+        return pos+rotate(q,np.array(local)-self.rest[name])
+
+def support_cape(skeleton,pts,starts,ends,fit):
+    """Fit a one-sided support surface to the moving hip, knees and boots.
+
+    The leading edges are attached at the shoulder. A swept calf may cross
+    between two long links even when their endpoints are clear. A tangent from
+    the shoulder to the back of each swept leg gives a minimum lift for the cloth.
+    """
+    pivot,frame=skeleton.transforms['UpperChest']
+    inverse=frame*[-1.,-1.,-1.,1.]
+    origin=skeleton.rest['UpperChest']
+    hips=rotate(inverse,skeleton.transforms['Hips'][0]-pivot)+origin
+    shift=np.clip(hips[:,0]-skeleton.rest['Hips'][0],-.175,.175)
+    clearance=fit['clearance']
+    spread=fit['spread']
+    lift=np.zeros(skeleton.frames)
+    def silhouette(center,radius):
+        nonlocal lift
+        loc=rotate(inverse,center-pivot)+origin
+        drop=1.309-loc[:,1]
+        # Approximate the inner face of the eight pleated panels at this height.
+        depth=np.interp(drop,[0.,.17,.29,.48,.78,1.06],[.125,.165,.204,.235,.275,.268])
+        # Interpolate the turn of the side seam. At calf height the panel wraps
+        # from 27 cm behind the centre line to just forward of the thigh.
+        width=np.interp(drop,[0.,.29,.48,.78,1.06],[.19,.260,.305,.342,.301])
+        offset=abs(loc[:,0]-shift*np.clip(drop/.36,0.,1.))
+        radial=np.clip((offset+.77*radius)/width,0.,1.)
+        depth-=(depth+.055)*radial**2
+        extra=clearance*np.clip((drop-.16)/.27,0.,1.)*(.46+.54*radial)
+        back=-loc[:,2]-depth
+        # Side openings do not hold the boot when it is beyond the hem.
+        reach=np.clip((width+.20-offset)/.090,0.,1.)
+        distance=np.maximum(.001,np.hypot(drop,back))
+        angle=np.arctan2(back,np.maximum(.085,drop))+np.arcsin(np.minimum(.96,(radius+extra)/distance))
+        lift=np.maximum(lift,np.where((drop>.06)&(drop<1.19),angle*reach,0.))
+    silhouette(skeleton.attach('Hips',skeleton.rest['Hips']+[0.,-.058,-.016]),.140)
+    for side in ['L','R']:
+        hip=skeleton.transforms['UpperLeg.'+side][0]
+        knee=skeleton.transforms['LowerLeg.'+side][0]
+        foot=skeleton.transforms['Foot.'+side][0]
+        for part in (.24,.5,.75,1.):
+            silhouette(hip+(knee-hip)*part,.119-.026*part)
+            silhouette(knee+(foot-knee)*part,.096-.014*part)
+        heel='Foot.'+side
+        silhouette(skeleton.attach(heel,skeleton.rest[heel]+[0.,-.046,-.042]),.088)
+        silhouette(skeleton.attach(heel,skeleton.rest[heel]+[0.,-.079,.119]),.097)
+    # Use the neighbouring sweep to keep a continuous clearance at fast kicks.
+    outer=np.pad(lift,4,mode='edge')
+    lift=np.maximum.reduce([outer[j:j+len(lift)]-abs(j-4)*.055 for j in range(9)])
+    lift=np.minimum(1.29,lift*1.075)
+    c,s=np.cos(lift),np.sin(lift)
+    for i,j in enumerate(pts):
+        if j['kind']!='cape':continue
+        if j['parent']>=0:starts[:,i]=ends[:,j['parent']]
+        x,y,z=np.subtract(j['b'],j['a'])
+        def drift(h):
+            v=np.clip((1.307-h)/.36,0.,1.)
+            return v*v*(3.-2.*v)
+        side=np.sign(j['b'][0])
+        movement=shift+side*spread*np.minimum(1.,abs(shift)/.092)
+        lateral=x+movement*(drift(j['b'][1])-drift(j['a'][1]))
+        d=np.column_stack((lateral,c*y-s*z,s*y+c*z))
+        ends[:,i]=starts[:,i]+rotate(frame,normalize(d))*math.sqrt(x*x+y*y+z*z)
+
+def simulate(config,skeleton,loop,fps=30.,executable=None):
+    # Binary interface is shared with wardrobe.rs. No global scene state.
+    pts=config['points']
+    spheres=config['spheres']
+    pairs=config['pairs']
+    edges=config['edges']
+    nf=skeleton.frames
+    n=len(pts)
+    payload=io.BytesIO()
+    payload.write(struct.pack('<5IfI',n,nf,len(spheres),len(pairs),len(edges),fps,int(loop)))
+    starts=np.empty((nf,n,3))
+    ends=np.empty_like(starts)
+    centers=np.empty((nf,len(spheres),3))
+    hem_constraints={}
+    for i,j in enumerate(pts):
+        material='trail' if j['name'].startswith('Flow_') else j['kind']
+        mass,hz,damp,weight,angle,inertia=TEXTILES[material]
+        w=math.tau*hz
+        payload.write(struct.pack('<i7fI',j['parent'],mass,mass*w*w,2*mass*damp*w,
+                                  weight,j['r'],math.radians(angle),inertia,j['mask']))
+        base=j['base']
+        starts[:,i]=skeleton.attach(base,j['a'])
+        ends[:,i]=skeleton.attach(base,j['b'])
+        if 'thighGuard' in j:
+            hip,knee,side=j['thighGuard']
+            frame=skeleton.transforms[base][1]
+            leg=skeleton.transforms[knee][0]-skeleton.transforms[hip][0]
+            relative=rotate(frame*[-1.,-1.,-1.,1.],leg)
+            angle=np.arctan2(side*relative[:,2],np.maximum(.001,-relative[:,1]))
+            # The folded edge clears an upright leg. Push it out only after
+            # the thigh sweeps into the free hanging length of the shirt.
+            lift=np.clip((angle-.217)*1.14,0.,1.43)
+            x,y,z=np.subtract(j['b'],j['a'])
+            turn=np.arctan2(side*z,-y)
+            arc=np.hypot(y,z)
+            goal=np.column_stack((np.full(nf,x),-arc*np.cos(turn+lift),side*arc*np.sin(turn+lift)))
+            ends[:,i]=starts[:,i]+rotate(frame,goal)
+            hem_constraints[i]=(frame,side,turn,lift)
+        if material=='trail':
+            # Hair resting on the upper back follows the shoulder frame below
+            # the neck. A head turn must not drag those ends through the thorax.
+            shoulder=skeleton.rest['UpperChest'][1]
+            fraction=.84*np.clip((shoulder+.18-j['b'][1])/.27,0.,1.)
+            base_on_back=skeleton.attach('UpperChest',j['b'])
+            if j['parent']>=0:starts[:,i]=ends[:,j['parent']]
+            goal=ends[:,i]*(1.-fraction)+base_on_back*fraction
+            length=np.linalg.norm(np.subtract(j['b'],j['a']))
+            ends[:,i]=starts[:,i]+normalize(goal-starts[:,i])*length
+        if 'leg' in j:
+            # A skirt is attached at the belt. Bending the hip sets a moving
+            # contact direction, never a pre-authored oscillation.
+            leg,weight=j['leg']
+            thigh=skeleton.attach(leg,j['b'])
+            t=ends[:,i]
+            local=rotate(skeleton.transforms[base][1]*[-1.,-1.,-1.,1.],thigh-t)
+            strength=weight*np.clip((local[:,2:]+.035)/.19,0.,1.)
+            d=t-starts[:,i]
+            length=np.linalg.norm(d,axis=1,keepdims=True)
+            ends[:,i]=starts[:,i]+normalize(d+(thigh-t)*strength)*length
+    if any(p['kind']=='cape' for p in pts):
+        support_cape(skeleton,pts,starts,ends,config['capeFit'])
+    for i,(bone,center,radius,mask) in enumerate(spheres):
+        centers[:,i]=skeleton.attach(bone,center)
+        payload.write(struct.pack('<fI',radius,mask))
+    for i,j in pairs:payload.write(struct.pack('<2I',i,j))
+    for a,b,d,w in edges:payload.write(struct.pack('<2I2f',a,b,d,w))
+    payload.write(np.concatenate((starts,ends,centers),axis=1).astype('<f4').tobytes())
+    if executable is None:
+        exe='wardrobe.exe' if os.name=='nt' else 'wardrobe'
+        executable=Path(__file__).with_name(exe)
+    result=subprocess.run([str(executable)],input=payload.getvalue(),stdout=subprocess.PIPE,check=True,
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    data=np.frombuffer(result.stdout,dtype='<f4').reshape(-1,3)
+    tips=data[:nf*n].reshape(nf,n,3).astype(float)
+    # Unilateral contact constrains the inwards swing but preserves an outward
+    # rebound. Use the actual link length and keep its sideways displacement.
+    for i,(frame,side,turn,lift) in hem_constraints.items():
+        v=rotate(frame*[-1.,-1.,-1.,1.],tips[:,i]-starts[:,i])
+        cur=np.arctan2(side*v[:,2],-v[:,1])
+        minimum=turn+.94*lift-.12*np.clip(1.-lift/.26,0.,1.)
+        a=np.maximum(cur,minimum)
+        arc=np.hypot(v[:,1],v[:,2])
+        corrected=np.column_stack((v[:,0],-arc*np.cos(a),side*arc*np.sin(a)))
+        tips[:,i]=starts[:,i]+rotate(frame,corrected)
+    if not np.all(np.isfinite(tips)):raise ValueError('Non-finite simulated motion')
+    body=data[nf*n:nf*n+n].copy()
+    contact=data[nf*n+n:].copy()
+    world=[]
+    tracks={}
+    angles=[]
+    for i,j in enumerate(pts):
+        driver=skeleton.transforms[j['base']][1]
+        rest=rotate(driver,np.subtract(j['b'],j['a']))
+        anchor=starts[:,i]
+        parent=j['parent']
+        if parent>=0:anchor=tips[:,parent]
+        swing=between(rest,tips[:,i]-anchor)
+        posed=product(swing,driver)
+        world.append(posed)
+        prev=world[parent] if parent>=0 else driver
+        local=normalize(product(prev*[-1.,-1.,-1.,1.],posed))
+        local[local[:,3]<0]*=-1
+        tracks[j['name']]=local
+        angles.append(np.rad2deg(2*np.arcsin(np.minimum(1.,np.linalg.norm(local[:,:3],axis=1)))))
+    return tracks,np.array(angles),tips-ends,body,contact
+
+def blender_recalculate():
+    import bpy
+    rig=bpy.context.view_layer.objects.active
+    data=json.loads(rig['Wardrobe'])
+    action=rig.animation_data.action
+    start,end=map(round,action.frame_range)
+    frames=np.arange(start,end+1,dtype=float)
+    fps=bpy.context.scene.render.fps/bpy.context.scene.render.fps_base
+    # The source GLB stores seconds as float32. Match its last sample before
+    # calculating the substep count, including exact-boundary rates such as 30 fps.
+    seconds=np.float32((end-start)/fps)
+    if seconds>0:fps=(end-start)/float(seconds)
+    curves={(fc.data_path,fc.array_index):fc for fc in action.fcurves}
+    def values(path,default):
+        out=np.tile(default,(len(frames),1)).astype(float)
+        for i in range(len(default)):
+            fc=curves.get((path,i))
+            if fc:out[:,i]=[fc.evaluate(f) for f in frames]
+        return out
+    q,t={},{}
+    def basis(name):
+        return np.array(rig.data.bones[name].matrix_local.to_3x3())
+    for name,parent,offset in data['bones']:
+        pb=rig.pose.bones[name]
+        v=values(pb.path_from_id('rotation_quaternion'),[1,0,0,0])
+        q[name]=normalize(np.column_stack(((v[:,1:]@basis(name).T)[:,[0,2,1]]*[1,1,-1],v[:,0])))
+        delta=values(pb.path_from_id('location'),[0,0,0])@basis(name).T
+        t[name]=delta[:,[0,2,1]]*[1.,1.,-1.]+offset
+    skel=Skeleton(data,len(frames),q,t)
+    tracks,_,_,_,_=simulate(data,skel,bool(action.use_cyclic),fps,os.environ.get('SOLVER'))
+    copy=action.copy()
+    copy.name=action.name+' · 衣发重算'
+    names={rig.pose.bones[n].path_from_id('rotation_quaternion') for n in tracks}
+    for fc in list(copy.fcurves):
+        if fc.data_path in names:copy.fcurves.remove(fc)
+    for key,track in tracks.items():
+        v=np.column_stack((track[:,3],(track[:,[0,2,1]]*[1.,-1.,1.])@basis(key)))
+        path=rig.pose.bones[key].path_from_id('rotation_quaternion')
+        for i in range(4):
+            curve=copy.fcurves.new(path,index=i,action_group=key)
+            curve.keyframe_points.add(len(frames))
+            curve.keyframe_points.foreach_set('co',np.column_stack((frames,v[:,i])).astype('f').ravel())
+            for p in curve.keyframe_points:p.interpolation='LINEAR'
+            curve.update()
+    rig.animation_data.action=copy
+    bpy.context.scene.frame_set(start)
+    return copy
+
+if __name__=='__main__':
+    blender_recalculate()

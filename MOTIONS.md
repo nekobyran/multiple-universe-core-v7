@@ -4,13 +4,23 @@ The motion-packed GLB exports include four clips adapted from the Carnegie Mello
 
 ## Playback
 
-Each of the nine characters has 27 clips in the downloadable GLB. The web player shows eight shortcuts. The motion library loads the other 19 clips on demand, without downloading the character again. The VRM files are avatars for motion supplied by a host application. The four new Blender projects also include the full set of 27 actions.
+All nine characters have 27 clips in their GLB, Blender rig and high-poly project. The web player shows eight shortcuts. The other 19 clips load on demand without downloading the character again. A VRM application supplies its own motion.
 
 ## Recalculate secondary motion in Blender
+
+For clothing, hair, drawstrings and other flexible parts, follow the [13.2 physics guide](PHYSICS.md). The GLB and Blender clips include those channels. Only editing the motion requires running the tools.
+
+### Body motion
 
 The downloadable clips already contain secondary movement. If you edit a pose or change a walk, you can use [the Blender 4.5 script](tools/cast_secondary_motion.py) to recalculate it. Select a character armature, choose its action, open the script in the Text Editor, and run it. The script activates a copy of the action. It does not save the file or replace the original action.
 
 The script samples the studio rigs' local quaternion curves and hip translation. It uses the scene frame rate and the action’s cyclic setting. It simulates seven weighted helper bones at the waist, arms, thighs and calves, with spring damping and local contact limits. It does not simulate cloth or import constraints from a separate animation system. For the release clips, it uses four integration steps per 30 fps frame.
+
+## Side steps in 13.2
+
+The two original side steps brought the boots across each other. In [cast_stride.py](tools/cast_stride.py), the support foot keeps its planted interval and the swing foot keeps its vertical arc. The lateral distance is fitted to each pair of boots. The hips lower just enough for both targets to remain reachable. The thigh and shin follow a two-link triangle solution with a forward knee direction. The ankle retains its original world orientation. The motion rate now follows the stance foot’s speed in metres per second.
+
+The retargeting code is original. The [ozz two-bone job](https://github.com/guillaumeblanc/ozz-animation/blob/master/src/animation/runtime/ik_two_bone_job.cc) and [Unity’s two-bone solver](https://github.com/needle-mirror/com.unity.animation.rigging/blob/master/Runtime/Utils/AnimationRuntimeUtils.cs) informed the choice of a reach limit and pole direction. Neither library is required at runtime.
 
 ## Source clips
 
