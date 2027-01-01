@@ -14,7 +14,7 @@ Play any of 27 motions on nine characters. Drag to rotate, use the wheel or pinc
 
 All nine characters offer Soft smile, Laugh, Wink, Amazed, Determined, Anxious, Skeptical, Bashful, Sleepy and Grin. In Blender, select the armature and choose a Mood_ action in the Action Editor. GLB files carry the same ten face-only clips. VRM hosts can use the custom Mood_ expressions. These presets mix the existing 18 face controls.
 
-Kaimouse has a straighter brow, shorter lashes and a less rounded jaw. Kaimouse, Pilot and Firefly have smaller eye openings. Heavy keeps his previous eyes and broad jaw.
+Kaimouse keeps the rounded jaw from the previous portrait, with a soft brow curve and shorter lashes. Kaimouse, Pilot and Firefly have smaller eye openings. Heavy keeps his previous eyes and broad jaw.
 
 ## Portraits
 
