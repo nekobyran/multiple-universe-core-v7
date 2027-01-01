@@ -10,7 +10,9 @@ Play any of 27 motions on nine characters. Drag to rotate, use the wheel or pinc
 
 ## Portraits in 13.2
 
-The original five models now have closed crowns, continuous temples and sculpted ears. Phantom and Nightingale have shorter, rounder chins. In the Blender rigs, hide the hair and headgear to inspect the head at any angle. Keep the separate crown and ear pieces visible on Kaimouse, Heavy, Firefly and Pilot.
+Phantom and Nightingale now use Rookie’s chin contour below the mouth. Each keeps her own cheeks, eyes, nose and mouth. Kaimouse, Firefly and Pilot use Rookie’s head shape scaled to their proportions, with separate fittings for the eyes, ears, hair and headgear. Heavy retains his own head shape.
+
+The original five models have closed crowns, continuous temples and sculpted ears. To view the head in Blender, hide the hair and headgear. Leave the separate crown and ear pieces visible on Kaimouse, Heavy, Firefly and Pilot.
 
 Heavy has a stronger brow, a layered beard and a fitted goggle strap. His work jacket has a stitched harness, articulated shoulder plates and individual guards on the gloves. Firefly keeps her face mask and short bob. Kaimouse has a side part, shorter outer lashes and swept tips above the ears. Pilot’s curls now clear her eyes in profile. Her star clips grip the front curls, farther forward than in the side drawing.
 
